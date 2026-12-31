@@ -12,6 +12,12 @@ using System.Web.Script.Serialization;
 using Microsoft.Win32;
 using Path=System.IO.Path;
 
+[assembly: AssemblyTitle("Pocket Deck Studio")]
+[assembly: AssemblyProduct("Pocket Deck Studio")]
+[assembly: AssemblyDescription("Pocket Deck layout and OLED editor")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
+
 public class Binding { public string Tile,Label; public int Mod,Key; }
 public class Profile { public string Title,Footer; public Binding[] Keys; }
 public class Preset { public int Contrast,Sleep; public Profile[] Pages; }
@@ -19,19 +25,24 @@ class Studio : Window {
     const string ink="#101217",surface="#1B1E26",key="#262A35",white="#F5F5FA",dim="#ADB3C6",accent="#BBA6FF",mint="#68E3BB";
     const string chars="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>+- /";
     static string[] glyphs="25755 65656 34443 65556 74647 74644 34553 55755 72227 11152 55655 44447 57755 57775 25552 65644 25573 65655 34216 72222 55557 55552 55775 55255 55222 71247 75557 26227 71247 71217 55711 74617 64757 71122 75757 75713 12421 42124 02720 00700 00000 11244".Split(' ');
-    static JavaScriptSerializer json=new JavaScriptSerializer();
+    static JavaScriptSerializer json=new JavaScriptSerializer{MaxJsonLength=65536,RecursionLimit=12};
     static string Resource(string n){using(var r=new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(n)))return r.ReadToEnd();}
     static string template=Resource("firmware.py");
     static Preset Defaults(){return json.Deserialize<Preset>(Resource("default.json"));}
     static string Clean(string s,int length){
         return new string((s??"").ToUpperInvariant().Where(c=>chars.Contains(c)).Take(length).ToArray());
     }
+    static bool ValidAction(Binding a){
+        if(a.Mod==-3||a.Mod==-2)return a.Key==0;
+        if(a.Mod==-1)return new[]{181,182,205,226,233,234}.Contains(a.Key);
+        return a.Mod>=0&&a.Mod<=15&&((a.Key>=4&&a.Key<=69)||(a.Key>=73&&a.Key<=82));
+    }
     static void Check(Preset data){
-        if(data.Pages.Length!=3||data.Sleep<10||data.Sleep>600||data.Contrast<1||data.Contrast>255)throw new Exception("Invalid display settings.");
+        if(data==null||data.Pages==null||data.Pages.Length!=3||data.Sleep<10||data.Sleep>600||data.Contrast<1||data.Contrast>255)throw new InvalidDataException("Expected three pages, contrast 1–255 and sleep 10–600 seconds.");
         foreach(var p in data.Pages){
-            if(p.Keys.Length!=15||Clean(p.Title,8)!=p.Title||Clean(p.Footer,15)!=p.Footer)throw new Exception("Invalid page.");
+            if(p==null||p.Keys==null||p.Keys.Length!=15||Clean(p.Title,8)!=p.Title||Clean(p.Footer,15)!=p.Footer)throw new InvalidDataException("Invalid page. Check the title, idle message and 15 assignments.");
             foreach(var a in p.Keys)
-                if(Clean(a.Tile,2)!=a.Tile||Clean(a.Label,15)!=a.Label||a.Mod< -3||a.Mod>15||a.Key<0||a.Key>255)throw new Exception("Invalid assignment.");
+                if(a==null||Clean(a.Tile,2)!=a.Tile||Clean(a.Label,15)!=a.Label||!ValidAction(a))throw new InvalidDataException("Invalid action or OLED text on page "+p.Title+".");
         }
     }
     static string Generate(Preset data){
@@ -49,20 +60,42 @@ class Studio : Window {
         var data=json.Deserialize<Preset>(text);
         Check(data); return data;
     }
+    static string ReadSmall(string path){
+        using(var stream=File.OpenRead(path)){
+            if(stream.Length>65536)throw new InvalidDataException("This file is too large to be a Studio preset.");
+            using(var reader=new StreamReader(stream))return reader.ReadToEnd();
+        }
+    }
+    static string Identity(string root){
+        string boot=ReadSmall(root+"boot_out.txt");
+        var lines=boot.Split('\n').Select(l=>l.Trim());
+        return lines.Contains("Board ID:waveshare_rp2040_zero")?lines.FirstOrDefault(l=>l.StartsWith("UID:")&&l.Length>5):null;
+    }
     static string FindDeck(){
         var drives=new List<string>();
         foreach(var d in DriveInfo.GetDrives()){
             if(d.DriveType!=DriveType.Removable)continue;
             try{
                 string root=d.RootDirectory.FullName;
-                if(d.IsReady&&File.ReadAllText(root+"boot_out.txt").Contains("Board ID:waveshare_rp2040_zero"))drives.Add(root);
-            }catch(IOException){}catch(UnauthorizedAccessException){}
+                if(d.IsReady&&Identity(root)!=null)drives.Add(root);
+            }catch(IOException){}catch(UnauthorizedAccessException){}catch(InvalidDataException){}
         }
         return drives.Count==1?drives[0]:null;
     }
     Preset data=Defaults();
     string drive;
     bool dirty,loading;
+    readonly System.Windows.Threading.DispatcherTimer refreshTimer=new System.Windows.Threading.DispatcherTimer();
+    // Listen for volume changes without replacing edits when the deck is plugged in.
+    IntPtr DeviceMessage(IntPtr hwnd,int msg,IntPtr wParam,IntPtr lParam,ref bool handled){
+        if(msg==0x219){refreshTimer.Stop();refreshTimer.Start();}
+        return IntPtr.Zero;
+    }
+    void ShowConnection(string root){
+        drive=root;
+        status.Foreground=ColorOf(root==null?dim:mint);
+        status.Text=root==null?"○   Offline editor":"●   Connected    "+root;
+    }
     int page,slot;
     Profile P {get{return data.Pages[page];}}
     Binding A {get{return P.Keys[slot];}}
@@ -117,22 +150,24 @@ class Studio : Window {
         data=d;page=slot=0;dirty=false;note.Text=msg;Refresh();
     }
     void ReadDevice(){
-        drive=FindDeck();
-        status.Text=drive==null?"○   Offline editor":"●   Connected    "+drive;
+        ShowConnection(FindDeck());
         if(drive==null){note.Text="Connect one RP2040-Zero and click Refresh.";return;}
         string file=drive+"code.py";
-        if(File.Exists(file)&&File.ReadAllText(file).Contains("# Pocket Deck Studio v1"))
-            LoadData(Parse(File.ReadAllText(file)),"Loaded from your deck.");
-        else note.Text="Original firmware detected. Apply to install Studio.";
+        var current=File.Exists(file)?ReadSmall(file):"";
+        if(current.Contains("# Pocket Deck Studio v1"))
+            LoadData(Parse(current),"Loaded from your deck.");
+        else note.Text="No Studio layout found. Apply to install Studio.";
     }
     void Apply(){
         string root=FindDeck();
         if(root==null)throw new Exception("Connect exactly one Waveshare RP2040-Zero in CircuitPython mode.");
-        string text=Generate(data),file=root+"code.py";
+        string text=Generate(data),file=root+"code.py",uid=Identity(root);
         if(MessageBox.Show("Replace "+file+" with this layout? The current file will be backed up locally. Use only with the Pocket Deck wiring.","Apply to deck",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PocketDeck","Backups");
         Directory.CreateDirectory(folder);
         string backup=Path.Combine(folder,DateTime.Now.ToString("yyyyMMdd-HHmmssfff")+".py");
+        if(uid==null||root!=FindDeck()||uid!=Identity(root))throw new IOException("Deck changed. Reconnect and try again.");
+        if(new DriveInfo(root).AvailableFreeSpace<text.Length+8192)throw new IOException("Not enough free space on the deck.");
         if(File.Exists(file))File.Copy(file,backup);
         try{
             using(var f=new FileStream(file,FileMode.Create,FileAccess.Write,FileShare.None)){
@@ -140,21 +175,36 @@ class Studio : Window {
             }
             if(File.ReadAllText(file)!=text)throw new IOException("Verification failed.");
         }catch(Exception ex){throw new Exception(ex.Message+"\nBackup location: "+backup);}
-        dirty=false;note.Text="Applied and verified on "+root+"   /   Restarting deck";status.Text="●   Connected    "+root;
+        dirty=false;note.Text="Applied and verified on "+root+"   /   Restarting deck";ShowConnection(root);
     }
     void Changed(){dirty=true;note.Text="Edited locally. Apply to send changes to your deck.";PaintDeck();}
     void Build(){
         canvas.Background=ColorOf(ink);Title="Pocket Deck Studio";Background=ColorOf(ink);FontFamily=new FontFamily("Segoe UI");
         Width=Math.Min(1176,SystemParameters.WorkArea.Width);Height=Math.Min(810,SystemParameters.WorkArea.Height);
         WindowStartupLocation=WindowStartupLocation.CenterScreen;Content=new Viewbox{Child=canvas};
-        Box(32,25,42,42,accent,12);
-        for(int i=0;i<4;i++)Box(41+i%2*13,34+i/2*13,10,10,ink,3);
+        Resources=(ResourceDictionary)System.Windows.Markup.XamlReader.Parse(Resource("Theme.xaml"));
+        using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Logo.png")){
+            var logo=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+            Icon=logo;
+            Put(new Image{Source=logo},29,20,52,52);
+        }
+        SourceInitialized+=(o,e)=>((System.Windows.Interop.HwndSource)PresentationSource.FromVisual(this)).AddHook(DeviceMessage);
+        refreshTimer.Interval=TimeSpan.FromMilliseconds(850);
+        refreshTimer.Tick+=(o,e)=>{
+            refreshTimer.Stop();
+            try{
+                string root=FindDeck();
+                if(root==drive)return;
+                ShowConnection(root);
+                note.Text=root==null?"Offline. You can keep editing or save a preset.":"Click Refresh to load the deck, or Apply to send this layout.";
+            }catch(IOException){ShowConnection(null);}
+        };
         Txt("Pocket Deck",87,22,195,25,white);Txt("STUDIO",89,54,100,10,accent);
         status=Txt("Offline",294,37,220,14,mint);
         Btn("Refresh",558,26,90,40,()=>{if(Discard())ReadDevice();});
         Btn("Open",658,26,85,40,()=>{
             var d=new OpenFileDialog{Filter="Deck presets|*.json;*.py"};
-            if(d.ShowDialog()==true&&Discard())LoadData(Parse(File.ReadAllText(d.FileName)),"Preset loaded. Apply to send it to your deck.");
+            if(d.ShowDialog()==true&&Discard())LoadData(Parse(ReadSmall(d.FileName)),"Preset loaded. Apply to send it to your deck.");
         });
         Btn("Save as",753,26,102,40,()=>{
             var d=new SaveFileDialog{Filter="Deck preset|*.json",FileName="Pocket Deck.json"};
@@ -195,7 +245,7 @@ class Studio : Window {
             mods[i]=Put(new CheckBox{Content=new[]{"Ctrl","Shift","Alt","Win"}[i],Foreground=ColorOf(white),FontSize=13},715+i*63,250,63,25);
             mods[i].Click+=(o,e)=>Chord();
         }
-        letter=Put(new ComboBox{FontSize=14,ItemsSource=codes,DisplayMemberPath="Value",SelectedValuePath="Key"},967,242,137,31);
+        letter=Put(new ComboBox{FontSize=14,ItemsSource=codes.Values.ToArray()},967,242,137,31);
         letter.SelectionChanged+=(o,e)=>Chord();
         pick.SelectionChanged+=(o,e)=>{
             if(loading||pick.SelectedIndex<0)return;
@@ -214,17 +264,17 @@ class Studio : Window {
         Txt("OLED preview",908,439,195,20,white);
         Txt("PAGE TITLE",909,481,180,11,dim);title=Field(908,500,196,8,s=>P.Title=s);
         Txt("IDLE MESSAGE",909,547,190,11,dim);footer=Field(908,566,196,15,s=>P.Footer=s);
-        Txt("Contrast",909,611,175,13,dim);contrast=Range(635,1,255,v=>data.Contrast=v);
+        contrastText=Txt("Contrast",909,611,175,13,dim);contrast=Range(635,1,255,v=>data.Contrast=v);
         sleepText=Txt("",909,665,190,13,dim);sleep=Range(690,10,600,v=>data.Sleep=v);
         Closing+=(o,e)=>{if(!Discard())e.Cancel=true;};
         Refresh();
     }
-    TextBlock sleepText;
+    TextBlock sleepText,contrastText;
 
     void Chord(){
         if(loading||letter.SelectedItem==null)return;
         A.Mod=0;for(int i=0;i<4;i++)if(mods[i].IsChecked==true)A.Mod+=1<<i;
-        A.Key=((KeyValuePair<int,string>)letter.SelectedItem).Key;
+        A.Key=codes.First(pair=>pair.Value==(string)letter.SelectedItem).Key;
         A.Label=Clean(string.Join(" ",mods.Where(m=>m.IsChecked==true).Select(m=>m.Content.ToString()).Concat(new[]{codes[A.Key]})),15);
         A.Tile=Clean(codes[A.Key],2);
         if(A.Tile.Trim()=="")A.Tile="K";
@@ -234,7 +284,7 @@ class Studio : Window {
         loading=true;
         int index=actions.FindIndex(v=>v.Mod==A.Mod&&v.Key==A.Key);
         pick.SelectedIndex=index<0?actions.Count:index;
-        letter.SelectedValue=A.Mod>=0&&codes.ContainsKey(A.Key)?A.Key:4;
+        letter.SelectedItem=codes[A.Mod>=0&&codes.ContainsKey(A.Key)?A.Key:4];
         for(int i=0;i<4;i++)mods[i].IsChecked=A.Mod>=0&&(A.Mod&(1<<i))!=0;
         title.Text=P.Title;footer.Text=P.Footer;label.Text=A.Label;tile.Text=A.Tile;
         contrast.Value=data.Contrast;sleep.Value=data.Sleep;
@@ -243,6 +293,7 @@ class Studio : Window {
     }
     string[] gestures={"Click","Turn left","Turn right"};
     void PaintDeck(){
+        contrastText.Text="Contrast    "+data.Contrast+" / 255";
         sleepText.Text="Sleep after "+data.Sleep+" seconds";
         for(int j=0;j<3;j++){
             tabs[j].Content=(j+1).ToString("00")+"     "+data.Pages[j].Title;
@@ -267,7 +318,8 @@ class Studio : Window {
             if(!hot)RectFill(x+1,y+1,12,17,false);
             DrawText(P.Keys[i].Tile,x+7,y+7,1,!hot);
         }
-        RectFill(4,116,56,1,true);DrawText(label.IsKeyboardFocused?A.Label:P.Footer,32,120,1,true);
+        RectFill(4,116,56,1,true);
+        DrawText(label.IsKeyboardFocused&&A.Mod!=-2?A.Label:P.Footer,32,120,1,true);
         oled.Source=BitmapSource.Create(64,128,96,96,PixelFormats.Gray8,null,pixels,64);
     }
     byte[] pixels;
@@ -284,8 +336,18 @@ class Studio : Window {
         }
     }
     void Test(){
-        ReadDevice();
-        string report=status.Text+" "+note.Text;
+        ShowConnection(null);
+        note.Text="Connect one RP2040-Zero and click Refresh.";
+        string report="Offline test";
+        foreach(var broken in new[]{"null","{}", "{\"Pages\":[null,null,null],\"Sleep\":30,\"Contrast\":55}"}){
+            try{Parse(broken);throw new Exception("Accepted malformed preset");}catch(InvalidDataException){}
+        }
+        var bad=Defaults();
+        bad.Pages[0].Keys[0].Key=255;
+        try{Generate(bad);throw new Exception("Invalid consumer usage");}catch(InvalidDataException){}
+        bad.Pages[0].Keys[0].Key=182;
+        bad.Pages[0].Keys[0].Tile="???";
+        try{Generate(bad);throw new Exception("Invalid tile");}catch(InvalidDataException){}
         var original=Generate(data);
         if(Generate(Parse(original))!=original||Generate(Parse(json.Serialize(data)))!=original)throw new Exception("Round trip");
         File.WriteAllText("release/test.py",original,System.Text.Encoding.ASCII);
@@ -294,7 +356,7 @@ class Studio : Window {
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using(var file=File.Create("release/test.png"))encoder.Save(file);
         for(page=0;page<3;page++)for(slot=0;slot<15;slot++){
-            Refresh();pick.SelectedIndex=1;letter.SelectedValue=58;tile.Text="F1";label.Text="TEST";
+            Refresh();pick.SelectedIndex=1;letter.SelectedItem="F1";tile.Text="F1";label.Text="TEST";
             if(A.Key!=58||A.Tile!="F1"||A.Label!="TEST")throw new Exception("Editor "+page+" "+slot+" "+A.Key+" "+A.Tile+" "+A.Label+" "+letter.SelectedItem);
         }
         page=0;slot=0;Refresh();

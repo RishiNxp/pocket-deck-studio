@@ -32,10 +32,22 @@ def text(label,cx,y,size=1,on=True):
                     rect(x+j*size,y+r*size,size,size,on)
         x+=4*size
 
+def send_screen(data):
+    # A disconnected OLED should not disable the keyboard or volume control.
+    global bus
+    if bus is not None:
+        try:
+            bus.writeto(60,data)
+        except OSError:
+            bus.deinit()
+            bus=None
+
 def cmd(*data):
-    bus.writeto(60,bytes((0,)+data))
+    send_screen(bytes((0,)+data))
 
 def draw(page,active,caption):
+    if bus is None:
+        return
     frame[:] = bytes(1024)
     name,items=pages[page]["Title"],pages[page]["Keys"]
     text(name,32,5,2)
@@ -53,7 +65,7 @@ def draw(page,active,caption):
     text(caption,32,120)
     for i in range(8):
         cmd(0xb0+i,0,0x10)
-        bus.writeto(60,b'\x40'+frame[128*i:128*i+128])
+        send_screen(b'\x40'+frame[128*i:128*i+128])
 
 def device(page,usage):
     return next(d for d in usb_hid.devices if d.usage_page==page and d.usage==usage)
@@ -76,14 +88,19 @@ def tap(mod,key):
 keys=keypad.Keys(tuple(getattr(board,"GP%d"%n) for n in KEYS),
                  value_when_pressed=False,pull=True,interval=0.015,debounce_threshold=2)
 dial=rotaryio.IncrementalEncoder(board.GP10,board.GP9)
-bus=bitbangio.I2C(board.GP28,board.GP27,frequency=400000)
-assert bus.try_lock()
-assert 60 in bus.scan()
+bus=None
+try:
+    bus=bitbangio.I2C(board.GP28,board.GP27,frequency=400000)
+    if not bus.try_lock() or 60 not in bus.scan():
+        bus.deinit()
+        bus=None
+except (OSError,RuntimeError,ValueError):
+    if bus is not None:
+        bus.deinit()
+    bus=None
 cmd(0xae,0xd5,0x80,0xa8,63,0xd3,0,0x40,0x8d,0x14,0x20,2,
     0xa1,0xc8,0xda,0x12,0x81,config["Contrast"],0xd9,0xf1,0xdb,0x40,0xa4,0xa6)
-for i in (2,1,0):
-    assert len(pages[i]["Keys"])==15
-    draw(i,-1,pages[i]["Footer"])
+draw(0,-1,pages[0]["Footer"])
 cmd(0xaf)
 held=None
 page=0
@@ -98,7 +115,7 @@ keys.events.clear()
 while True:
     now=time.monotonic()
     if supervisor.runtime.serial_connected and not connected:
-        print("DECK READY | 45 controls | OLED 0x3C | encoder",dial.position)
+        print("DECK READY | 45 controls | OLED", "0x3C" if bus is not None else "offline", "| encoder",dial.position)
     connected=supervisor.runtime.serial_connected
     event=keys.events.get()
     pos=dial.position
@@ -107,7 +124,7 @@ while True:
         if event.pressed:
             held=now
         elif held is not None:
-            action=12
+            action=15 if now-held>=0.75 else 12
             held=None
     elif event and event.pressed:
         action=event.key_number
