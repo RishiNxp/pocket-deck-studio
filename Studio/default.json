@@ -1,0 +1,294 @@
+{
+  "Contrast": 88,
+  "Sleep": 90,
+  "Pages": [
+    {
+      "Title": "MEDIA",
+      "Footer": "VOL / MUTE",
+      "Keys": [
+        {
+          "Tile": "<<",
+          "Label": "PREVIOUS",
+          "Mod": -1,
+          "Key": 182
+        },
+        {
+          "Tile": ">I",
+          "Label": "PLAY PAUSE",
+          "Mod": -1,
+          "Key": 205
+        },
+        {
+          "Tile": ">>",
+          "Label": "NEXT",
+          "Mod": -1,
+          "Key": 181
+        },
+        {
+          "Tile": "MU",
+          "Label": "MUTE",
+          "Mod": -1,
+          "Key": 226
+        },
+        {
+          "Tile": "EX",
+          "Label": "EXPLORER",
+          "Mod": 8,
+          "Key": 8
+        },
+        {
+          "Tile": "SS",
+          "Label": "SNIP",
+          "Mod": 10,
+          "Key": 22
+        },
+        {
+          "Tile": "CB",
+          "Label": "CLIPBOARD",
+          "Mod": 8,
+          "Key": 25
+        },
+        {
+          "Tile": "DS",
+          "Label": "DESKTOP",
+          "Mod": 8,
+          "Key": 7
+        },
+        {
+          "Tile": "<",
+          "Label": "TILE LEFT",
+          "Mod": 8,
+          "Key": 80
+        },
+        {
+          "Tile": ">",
+          "Label": "TILE RIGHT",
+          "Mod": 8,
+          "Key": 79
+        },
+        {
+          "Tile": "TV",
+          "Label": "TASK VIEW",
+          "Mod": 8,
+          "Key": 43
+        },
+        {
+          "Tile": ">>",
+          "Label": "NEXT PAGE",
+          "Mod": -2,
+          "Key": 0
+        },
+        {
+          "Tile": "MU",
+          "Label": "MUTE",
+          "Mod": -1,
+          "Key": 226
+        },
+        {
+          "Tile": "-",
+          "Label": "VOLUME -",
+          "Mod": -1,
+          "Key": 234
+        },
+        {
+          "Tile": "+",
+          "Label": "VOLUME +",
+          "Mod": -1,
+          "Key": 233
+        }
+      ]
+    },
+    {
+      "Title": "EDIT",
+      "Footer": "VOL / MUTE",
+      "Keys": [
+        {
+          "Tile": "CP",
+          "Label": "COPY",
+          "Mod": 1,
+          "Key": 6
+        },
+        {
+          "Tile": "PA",
+          "Label": "PASTE",
+          "Mod": 1,
+          "Key": 25
+        },
+        {
+          "Tile": "CT",
+          "Label": "CUT",
+          "Mod": 1,
+          "Key": 27
+        },
+        {
+          "Tile": "AL",
+          "Label": "SELECT ALL",
+          "Mod": 1,
+          "Key": 4
+        },
+        {
+          "Tile": "UN",
+          "Label": "UNDO",
+          "Mod": 1,
+          "Key": 29
+        },
+        {
+          "Tile": "RE",
+          "Label": "REDO",
+          "Mod": 1,
+          "Key": 28
+        },
+        {
+          "Tile": "SV",
+          "Label": "SAVE",
+          "Mod": 1,
+          "Key": 22
+        },
+        {
+          "Tile": "FD",
+          "Label": "FIND",
+          "Mod": 1,
+          "Key": 9
+        },
+        {
+          "Tile": "B",
+          "Label": "BOLD",
+          "Mod": 1,
+          "Key": 5
+        },
+        {
+          "Tile": "I",
+          "Label": "ITALIC",
+          "Mod": 1,
+          "Key": 12
+        },
+        {
+          "Tile": "U",
+          "Label": "UNDERLINE",
+          "Mod": 1,
+          "Key": 24
+        },
+        {
+          "Tile": ">>",
+          "Label": "NEXT PAGE",
+          "Mod": -2,
+          "Key": 0
+        },
+        {
+          "Tile": "MU",
+          "Label": "MUTE",
+          "Mod": -1,
+          "Key": 226
+        },
+        {
+          "Tile": "-",
+          "Label": "VOLUME -",
+          "Mod": -1,
+          "Key": 234
+        },
+        {
+          "Tile": "+",
+          "Label": "VOLUME +",
+          "Mod": -1,
+          "Key": 233
+        }
+      ]
+    },
+    {
+      "Title": "WEB",
+      "Footer": "VOL / MUTE",
+      "Keys": [
+        {
+          "Tile": "<",
+          "Label": "BACK",
+          "Mod": 4,
+          "Key": 80
+        },
+        {
+          "Tile": ">",
+          "Label": "FORWARD",
+          "Mod": 4,
+          "Key": 79
+        },
+        {
+          "Tile": "RF",
+          "Label": "REFRESH",
+          "Mod": 1,
+          "Key": 21
+        },
+        {
+          "Tile": "AD",
+          "Label": "ADDRESS",
+          "Mod": 1,
+          "Key": 15
+        },
+        {
+          "Tile": "NT",
+          "Label": "NEW TAB",
+          "Mod": 1,
+          "Key": 23
+        },
+        {
+          "Tile": "RT",
+          "Label": "REOPEN TAB",
+          "Mod": 3,
+          "Key": 23
+        },
+        {
+          "Tile": "PT",
+          "Label": "PREV TAB",
+          "Mod": 3,
+          "Key": 43
+        },
+        {
+          "Tile": "NX",
+          "Label": "NEXT TAB",
+          "Mod": 1,
+          "Key": 43
+        },
+        {
+          "Tile": "-",
+          "Label": "ZOOM OUT",
+          "Mod": 1,
+          "Key": 45
+        },
+        {
+          "Tile": "+",
+          "Label": "ZOOM IN",
+          "Mod": 1,
+          "Key": 46
+        },
+        {
+          "Tile": "1X",
+          "Label": "RESET ZOOM",
+          "Mod": 1,
+          "Key": 39
+        },
+        {
+          "Tile": ">>",
+          "Label": "NEXT PAGE",
+          "Mod": -2,
+          "Key": 0
+        },
+        {
+          "Tile": "MU",
+          "Label": "MUTE",
+          "Mod": -1,
+          "Key": 226
+        },
+        {
+          "Tile": "-",
+          "Label": "VOLUME -",
+          "Mod": -1,
+          "Key": 234
+        },
+        {
+          "Tile": "+",
+          "Label": "VOLUME +",
+          "Mod": -1,
+          "Key": 233
+        }
+      ]
+    }
+  ]
+}

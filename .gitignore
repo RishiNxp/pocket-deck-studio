@@ -1,0 +1,15 @@
+/release/
+/Backup-*/
+/Before-retest-*/
+*.uf2
+/code.py
+/input-test-backup.py
+/scan-backup.py
+/oled-test.py
+/unresponsive.json
+/pins.json
+/Map Keys.cmd
+/Mapper.ps1
+/Monitor.ps1
+/Key Guide.html
+/Studio/prepare.js
