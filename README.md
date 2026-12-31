@@ -1,4 +1,17 @@
+<p align="center"><img src="docs/logo.png" width="96" alt="Pocket Deck Studio logo"></p>
+
 # Pocket Deck Studio
+
+Customize the 12 keys, rotary dial and OLED on a DIY RP2040-Zero macro pad. Edit three pages of shortcuts, preview the display and save your layout to the board. Once configured, the deck works with Studio closed.
+
+**[Download the Windows installer](https://github.com/RishiNxp/pocket-deck-studio/releases/latest/download/PocketDeck-Studio-Setup.exe)** · [Portable ZIP](https://github.com/RishiNxp/pocket-deck-studio/releases/latest/download/PocketDeck-Studio-Windows.zip) · [Release notes and SHA-256 checksums](https://github.com/RishiNxp/pocket-deck-studio/releases/latest)
+
+Windows 10 or 11 with .NET Framework 4.8. The installer is unsigned. You can try the editor offline. Before applying a layout, check the [required wiring](#hardware-and-recovery).
+
+![Pocket Deck Studio showing the Media page, rotary controls and OLED preview](docs/studio.png)
+
+## Compatibility
+
 
 A Windows editor for a 12-key Waveshare RP2040-Zero deck. Built for Windows 10 and 11 with .NET Framework 4.8 and WPF. No Python installation on the PC, serial driver configuration or background helper is required. The original Studio firmware was tested with CircuitPython 11.0.1. Version 1.1 includes simulation coverage. Other Windows versions and processor architectures have not been tested.
 
